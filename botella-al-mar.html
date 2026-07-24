@@ -1,0 +1,764 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Botella al Mar</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=Caveat:wght@500;600;700&family=JetBrains+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+<style>
+  :root{
+    --abyss:#050b12;
+    --night:#0b1e2c;
+    --deep-teal:#0f2f32;
+    --sea:#3fa7a0;
+    --sea-dim:#1f5a56;
+    --gold:#c9a15c;
+    --gold-dim:#8a7148;
+    --parchment:#ece0c2;
+    --parchment-dark:#dcc99f;
+    --ink:#3a2b18;
+    --fog:rgba(236,224,194,0.55);
+    --glow:#8fd8cf;
+    --ui-font:'JetBrains Mono', monospace;
+    --body-font:'Cormorant Garamond', serif;
+    --hand-font:'Caveat', cursive;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color: transparent;}
+  html,body{
+    margin:0; padding:0; height:100%; overflow:hidden;
+    background:var(--abyss);
+    font-family:var(--body-font);
+    color:var(--parchment);
+    -webkit-user-select:none; user-select:none;
+  }
+  #app{position:fixed; inset:0; overflow:hidden;}
+
+  /* ---------- SKY / OCEAN BACKDROP ---------- */
+  #sky{
+    position:absolute; inset:0;
+    background:
+      radial-gradient(ellipse at 70% 18%, rgba(201,161,92,0.16), transparent 42%),
+      linear-gradient(180deg, var(--abyss) 0%, var(--night) 45%, var(--deep-teal) 68%, #082421 100%);
+  }
+  .stars{position:absolute; inset:0 0 55% 0; opacity:0.9;}
+  .star{position:absolute; width:2px; height:2px; background:var(--parchment); border-radius:50%; animation:twinkle 3.5s ease-in-out infinite;}
+  @keyframes twinkle{0%,100%{opacity:.15}50%{opacity:1}}
+  .shootingstar{ position:absolute; top:12%; left:-8%; width:2px; height:2px; background:#fff; border-radius:50%;
+    box-shadow:0 0 6px 1px #fff; opacity:0; animation:shoot 9s linear infinite; animation-delay:4s;}
+  .shootingstar::before{ content:''; position:absolute; top:0; right:2px; width:70px; height:1px; background:linear-gradient(90deg, transparent, rgba(255,255,255,0.8)); }
+  @keyframes shoot{ 0%{ transform:translate(0,0); opacity:0;} 2%{opacity:1;} 10%{ transform:translate(46vw,20vh); opacity:0;} 100%{opacity:0;} }
+  .moon{
+    position:absolute; top:9%; right:14%; width:64px; height:64px; border-radius:50%;
+    background:radial-gradient(circle at 35% 32%, #f6ecd2, var(--gold) 70%);
+    box-shadow:0 0 60px 18px rgba(201,161,92,0.35);
+  }
+  .moon-path{
+    position:absolute; top:14%; right:10%; width:22%; height:46%;
+    background:linear-gradient(180deg, rgba(201,161,92,0.22), transparent);
+    clip-path:polygon(46% 0%, 54% 0%, 78% 100%, 22% 100%);
+    filter:blur(1px);
+  }
+  .waves{position:absolute; left:0; right:0; bottom:0; height:52%; overflow:hidden;}
+  .wave{position:absolute; bottom:0; left:-10%; width:120%; height:100%; background-repeat:repeat-x; background-size:1400px 100%;}
+  .wave1{ background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1400 200'><path d='M0,80 C 200,20 400,140 700,80 C1000,20 1200,140 1400,80 L1400,200 L0,200 Z' fill='%230f2f32'/></svg>");
+    animation:drift 22s linear infinite; opacity:.9;}
+  .wave2{ background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1400 200'><path d='M0,100 C 250,50 450,150 750,100 C1050,50 1250,150 1400,100 L1400,200 L0,200 Z' fill='%23153f3f'/></svg>");
+    animation:drift 16s linear infinite reverse; bottom:-2%; opacity:.85;}
+  .wave3{ background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1400 200'><path d='M0,120 C 220,70 480,160 760,110 C1040,60 1220,160 1400,120 L1400,200 L0,200 Z' fill='%23082421'/></svg>");
+    animation:drift 11s linear infinite; bottom:-6%;}
+  @keyframes drift{ from{transform:translateX(0)} to{transform:translateX(-33.33%)} }
+  .shimmer{ position:absolute; bottom:6%; right:10%; width:26%; height:30%;
+    background:linear-gradient(180deg, rgba(201,161,92,0.28), transparent 70%);
+    filter:blur(2px); animation:shimmerMove 5s ease-in-out infinite alternate;}
+  @keyframes shimmerMove{ from{opacity:.5} to{opacity:.9} }
+
+  /* ---------- SOUND TOGGLE ---------- */
+  #sound-toggle{
+    position:fixed; top:16px; right:16px; z-index:30; width:38px; height:38px;
+    border-radius:50%; border:1px solid rgba(236,224,194,0.25); background:rgba(5,11,18,0.4);
+    display:flex; align-items:center; justify-content:center; cursor:pointer;
+  }
+  #sound-toggle svg{ width:16px; height:16px; }
+
+  /* ---------- LAYOUT ---------- */
+  .screen{
+    position:absolute; inset:0; display:flex; flex-direction:column; align-items:center;
+    justify-content:center; padding:6vh 6vw; text-align:center;
+    opacity:0; pointer-events:none; transform:translateY(14px);
+    transition:opacity .6s ease, transform .6s ease;
+  }
+  .screen.active{ opacity:1; pointer-events:auto; transform:translateY(0); }
+
+  .eyebrow{ font-family:var(--ui-font); font-size:11px; letter-spacing:.32em; text-transform:uppercase; color:var(--gold); opacity:.85; margin-bottom:14px;}
+  h1.title{ font-family:var(--body-font); font-weight:500; font-size:clamp(34px,9vw,52px); letter-spacing:.01em; margin:0 0 6px; color:var(--parchment); text-shadow:0 0 30px rgba(201,161,92,0.25);}
+  p.lede{ font-size:clamp(15px,4vw,18px); line-height:1.55; color:var(--fog); max-width:38ch; margin:0 auto 34px; font-style:italic;}
+  .btn{ font-family:var(--ui-font); font-size:12px; letter-spacing:.14em; text-transform:uppercase; background:transparent; color:var(--parchment); border:1px solid var(--gold-dim); padding:15px 26px; border-radius:2px; cursor:pointer; margin:6px; transition:all .25s ease; min-width:220px;}
+  .btn:active{ transform:scale(.97); }
+  .btn.primary{ background:var(--gold); color:var(--abyss); border-color:var(--gold); font-weight:500;}
+  .btn.primary:hover{ background:#dab876; }
+  .btn.ghost{ color:var(--fog); border-color:rgba(236,224,194,0.25); }
+  .btn:disabled{ opacity:.35; pointer-events:none; }
+  .back{ position:absolute; top:18px; left:18px; z-index:5; font-family:var(--ui-font); font-size:11px; letter-spacing:.1em; color:var(--fog); background:none; border:none; cursor:pointer; padding:10px; opacity:.75;}
+
+  /* ---------- WRITE SCREEN / PARCHMENT ---------- */
+  #screen-write{ justify-content:flex-start; padding-top:9vh; }
+  .parchment-wrap{ perspective:1200px; width:min(92vw,420px); }
+  .parchment{
+    position:relative;
+    background: radial-gradient(ellipse at 15% 10%, rgba(120,90,50,0.12), transparent 40%), radial-gradient(ellipse at 85% 90%, rgba(120,90,50,0.14), transparent 40%), var(--parchment);
+    border-radius:3px; box-shadow:0 20px 50px rgba(0,0,0,0.45), inset 0 0 30px rgba(120,90,50,0.18); padding:26px 22px 20px;
+  }
+  .parchment::before, .parchment::after{ content:''; position:absolute; left:6%; right:6%; height:10px; background:repeating-linear-gradient(90deg, transparent, transparent 6px, rgba(120,90,50,0.15) 6px, rgba(120,90,50,0.15) 8px);}
+  .parchment::before{ top:-3px; } .parchment::after{ bottom:-3px; }
+  .parchment-label{ font-family:var(--ui-font); font-size:10px; letter-spacing:.2em; text-transform:uppercase; color:var(--ink); opacity:.55; margin-bottom:10px; text-align:left;}
+  textarea#msg{ width:100%; min-height:32vh; resize:none; border:none; background:transparent; font-family:var(--hand-font); font-size:26px; line-height:1.4; color:var(--ink); outline:none; caret-color:var(--ink);}
+  textarea#msg::placeholder{ color:rgba(58,43,24,0.4); }
+  .count{ font-family:var(--ui-font); font-size:10px; color:rgba(58,43,24,0.55); text-align:right; margin-top:6px;}
+  .write-actions{ width:min(92vw,420px); display:flex; justify-content:center; margin-top:22px; }
+
+  /* ---------- HERO SEAL SCENE ---------- */
+  #screen-seal{ background:radial-gradient(ellipse at 50% 40%, rgba(63,167,160,0.08), transparent 60%);}
+  .seal-stage{ position:relative; width:min(88vw,380px); height:48vh; display:flex; align-items:center; justify-content:center;}
+  .seal-parchment{ position:relative; width:100%; height:100%; background:var(--parchment); border-radius:6px; box-shadow:0 30px 70px rgba(0,0,0,0.55); overflow:hidden; transform-origin:center;}
+  .seal-text{ position:absolute; inset:0; padding:22px; font-family:var(--hand-font); font-size:22px; line-height:1.4; color:var(--ink); text-align:left; overflow:hidden;}
+  .seal-curl{ position:absolute; top:0; bottom:0; width:0%; z-index:3; background:linear-gradient(90deg, #8a7148, #ece0c2 45%, #b89b6b); }
+  .seal-curl-l{ left:0; border-radius:0 14px 14px 0; box-shadow:8px 0 18px rgba(0,0,0,.4) inset;}
+  .seal-curl-r{ right:0; border-radius:14px 0 0 14px; box-shadow:-8px 0 18px rgba(0,0,0,.4) inset;}
+  .seal-parchment.rolling .seal-curl-l{ animation: curlGrow 1.7s cubic-bezier(.76,0,.24,1) forwards; }
+  .seal-parchment.rolling .seal-curl-r{ animation: curlGrow 1.7s cubic-bezier(.76,0,.24,1) forwards; }
+  @keyframes curlGrow{ from{width:0%} to{width:51%} }
+  .seal-parchment.rolling{ animation: parchmentShrink 1.7s cubic-bezier(.76,0,.24,1) forwards; }
+  @keyframes parchmentShrink{
+    0%{ transform:scale(1) rotate(0deg); }
+    55%{ transform:scale(1,0.94) rotate(-1deg); }
+    100%{ transform:scale(0.05,0.62) translateY(6vh) rotate(3deg); opacity:0; }
+  }
+  .seal-bottle{ position:absolute; width:120px; opacity:0; transform:scale(.15) translateY(40px) rotate(-20deg); }
+  .seal-bottle svg{ width:100%; display:block; filter:drop-shadow(0 18px 26px rgba(0,0,0,.55)); }
+  .seal-bottle.formed{ animation: bottleForm 0.9s cubic-bezier(.34,1.56,.4,1) forwards, bob 3.4s ease-in-out 0.9s infinite; }
+  @keyframes bottleForm{ 0%{opacity:0; transform:scale(.15) translateY(40px) rotate(-20deg);} 62%{opacity:1; transform:scale(1.1) translateY(-8px) rotate(6deg);} 100%{opacity:1; transform:scale(1) translateY(0) rotate(0deg);} }
+  @keyframes bob{ 0%,100%{transform:translateY(0) rotate(-2deg)} 50%{transform:translateY(-9px) rotate(2deg)} }
+  .seal-bottle.thrown{ animation: throwArc 1.2s cubic-bezier(.4,0,.6,1) forwards !important; }
+  @keyframes throwArc{
+    0%{ transform:translate(0,0) rotate(0) scale(1); }
+    35%{ transform:translate(34px,-180px) rotate(170deg) scale(1); }
+    70%{ transform:translate(78px,-40px) rotate(430deg) scale(.85); }
+    100%{ transform:translate(120px,140px) rotate(580deg) scale(.3); opacity:0; }
+  }
+  .seal-glow{ position:absolute; width:220px; height:220px; border-radius:50%; background:radial-gradient(circle, rgba(143,216,207,0.5), transparent 68%); opacity:0; pointer-events:none;}
+  .seal-glow.pulse{ animation:glowPulse .9s ease-out forwards; }
+  @keyframes glowPulse{ 0%{opacity:0; transform:scale(.4);} 35%{opacity:.9; transform:scale(1);} 100%{opacity:0; transform:scale(1.5);} }
+  .seal-bubble{ position:absolute; bottom:40%; border-radius:50%; background:rgba(143,216,207,0.55); pointer-events:none; animation:bubbleRise 1.6s ease-out forwards; }
+  @keyframes bubbleRise{ 0%{ transform:translateY(0) scale(1); opacity:.9;} 100%{ transform:translateY(-90px) scale(.3); opacity:0;} }
+  .seal-caption{ font-family:var(--ui-font); font-size:12px; letter-spacing:.14em; text-transform:uppercase; color:var(--fog); margin-top:26px; min-height:16px; opacity:.85;}
+  .throw-hint{ font-family:var(--ui-font); font-size:11px; letter-spacing:.12em; color:var(--fog); margin-top:10px; opacity:0; transition:opacity .5s ease; }
+  .throw-hint.show{ opacity:.8; }
+  .seal-splash{ position:absolute; left:50%; bottom:18%; width:6px; height:6px; border-radius:50%; border:1px solid var(--sea); transform:translate(-50%,50%) scale(0); opacity:0; pointer-events:none;}
+  .seal-splash.go{ animation:splashOut 0.9s ease-out forwards; }
+  @keyframes splashOut{ 0%{ transform:translate(-50%,50%) scale(0); opacity:.9 } 100%{ transform:translate(-50%,50%) scale(24); opacity:0 } }
+
+  /* ---------- SEA (fishing / exploring) SCREEN ---------- */
+  #screen-sea{ justify-content:flex-start; padding:0; }
+  .sea-topbar{ position:absolute; top:5vh; left:0; right:0; z-index:7; display:flex; flex-direction:column; align-items:center; pointer-events:none;}
+  .sea-hint{ font-family:var(--ui-font); font-size:11px; letter-spacing:.1em; color:var(--fog); opacity:.85; }
+  .sea-count{ font-family:var(--ui-font); font-size:10px; letter-spacing:.14em; color:var(--gold); opacity:.75; margin-top:6px; }
+  .sea-scroll{ position:absolute; inset:0; overflow-x:auto; overflow-y:hidden; -webkit-overflow-scrolling:touch; }
+  .sea-scroll::-webkit-scrollbar{ display:none; }
+  .sea-world{ position:relative; height:100%; }
+
+  /* horizon / waterline that runs through the whole scrollable world */
+  .sea-waterline{
+    position:absolute; left:0; top:41%; width:100%; height:46px; z-index:3; pointer-events:none;
+    background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 46'><path d='M0,20 C 40,4 70,36 110,20 C150,4 180,36 220,20 C250,8 275,30 300,18' stroke='%238fd8cf' stroke-width='2' fill='none' opacity='0.55'/></svg>");
+    background-repeat:repeat-x; background-size:300px 46px;
+    filter:drop-shadow(0 0 6px rgba(143,216,207,0.35));
+    animation:waterlineDrift 5s linear infinite;
+  }
+  @keyframes waterlineDrift{ from{background-position-x:0;} to{background-position-x:-300px;} }
+  .sea-horizon-glow{ position:absolute; left:0; top:38%; width:100%; height:10%; z-index:2; pointer-events:none;
+    background:linear-gradient(180deg, rgba(201,161,92,0.14), rgba(63,167,160,0.08) 60%, transparent); }
+  .sea-underwater-tint{ position:absolute; left:0; top:44%; bottom:0; width:100%; z-index:4; pointer-events:none;
+    background:linear-gradient(180deg, rgba(8,36,33,0) 0%, rgba(5,17,22,0.35) 45%, rgba(3,10,15,0.72) 100%); }
+
+  .decor{ position:absolute; opacity:0; transform:scale(.7); transition:opacity 1s ease; pointer-events:none; z-index:1; }
+  .decor.revealed{ opacity:var(--target-op,1); }
+  .decor svg{ width:100%; display:block; }
+  .decor.jelly{ animation:pulseJelly 3.2s ease-in-out infinite; }
+  @keyframes pulseJelly{ 0%,100%{ filter:drop-shadow(0 0 4px rgba(143,216,207,.5)); transform:translateY(0);} 50%{ filter:drop-shadow(0 0 10px rgba(143,216,207,.85)); transform:translateY(-6px);} }
+  .decor.kelp{ animation:swayKelp 4.5s ease-in-out infinite; transform-origin:bottom center; }
+  @keyframes swayKelp{ 0%,100%{ transform:rotate(-4deg);} 50%{ transform:rotate(4deg);} }
+  .decor.fishschool{ animation:swimFish 7s ease-in-out infinite; }
+  @keyframes swimFish{ 0%{ transform:translateX(0);} 50%{ transform:translateX(18px);} 100%{ transform:translateX(0);} }
+  .decor.gull{ animation:flyGull 6s ease-in-out infinite; z-index:6; }
+  @keyframes flyGull{ 0%,100%{ transform:translateY(0);} 50%{ transform:translateY(-8px);} }
+  .decor.bubblecol .bubble-p{ position:absolute; bottom:0; border-radius:50%; background:rgba(236,224,194,0.35); animation:bubbleFloat linear infinite; }
+  @keyframes bubbleFloat{ 0%{ transform:translateY(0); opacity:.8;} 100%{ transform:translateY(-140px); opacity:0;} }
+  .decor.starfish{ animation:glowStar 3.6s ease-in-out infinite; }
+  @keyframes glowStar{ 0%,100%{ filter:drop-shadow(0 0 2px rgba(201,161,92,.4));} 50%{ filter:drop-shadow(0 0 8px rgba(201,161,92,.8));} }
+  .decor.island{ z-index:2; }
+
+  .sea-bottle{ position:absolute; width:36px; cursor:pointer; opacity:0; will-change:transform; filter:drop-shadow(0 6px 10px rgba(0,0,0,.4)); z-index:5; }
+  .sea-bottle.revealed{ opacity:1; transition:opacity 1s ease; }
+  .sea-bottle svg{ width:100%; display:block; }
+  .sea-bottle.historic .glass{ fill:#5c3c22 !important; }
+
+  .scroll-hint{ position:absolute; bottom:6vh; left:0; right:0; text-align:center; font-family:var(--ui-font); font-size:11px; letter-spacing:.12em; color:var(--fog); opacity:.75; z-index:7; pointer-events:none; transition:opacity .6s ease;}
+  .scroll-hint .arrow{ display:inline-block; margin-left:6px; animation:arrowNudge 1.6s ease-in-out infinite; }
+  @keyframes arrowNudge{ 0%,100%{ transform:translateX(0);} 50%{ transform:translateX(8px);} }
+  .scroll-hint.hide{ opacity:0; }
+
+  .badge-v{ position:absolute; bottom:3vh; left:0; right:0; text-align:center; font-family:var(--ui-font); font-size:10px; letter-spacing:.28em; color:var(--fog); opacity:.4; }
+
+  /* ---------- READ MODAL ---------- */
+  #modal-read{ position:fixed; inset:0; z-index:20; display:flex; align-items:center; justify-content:center; background:rgba(3,8,13,0.72); backdrop-filter:blur(3px); opacity:0; pointer-events:none; transition:opacity .35s ease; padding:8vw;}
+  #modal-read.show{ opacity:1; pointer-events:auto; }
+  .read-scroll{ width:min(90vw,420px); background: radial-gradient(ellipse at 15% 10%, rgba(120,90,50,0.12), transparent 40%), radial-gradient(ellipse at 85% 90%, rgba(120,90,50,0.14), transparent 40%), var(--parchment); border-radius:3px; padding:30px 24px 26px; color:var(--ink); box-shadow:0 30px 70px rgba(0,0,0,0.55); transform:scale(.85) rotateX(-10deg); opacity:0; transition:transform .5s cubic-bezier(.2,1.4,.4,1), opacity .4s ease; max-height:78vh; overflow-y:auto;}
+  #modal-read.show .read-scroll{ transform:scale(1) rotateX(0); opacity:1; }
+  .read-tag{ font-family:var(--ui-font); font-size:10px; letter-spacing:.2em; text-transform:uppercase; color:var(--gold-dim); margin-bottom:14px; }
+  .read-text{ font-family:var(--hand-font); font-size:24px; line-height:1.5; white-space:pre-wrap; }
+  .read-meta{ font-family:var(--ui-font); font-size:10px; letter-spacing:.08em; color:rgba(58,43,24,0.55); margin-top:20px; text-align:right; }
+  .read-close{ display:block; margin:24px auto 0; font-family:var(--ui-font); font-size:11px; letter-spacing:.14em; text-transform:uppercase; background:none; border:1px solid rgba(58,43,24,0.35); color:var(--ink); padding:10px 20px; cursor:pointer;}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="sky">
+    <div class="stars" id="stars"></div>
+    <div class="shootingstar"></div>
+    <div class="moon"></div>
+    <div class="moon-path"></div>
+    <div class="waves">
+      <div class="wave wave1"></div>
+      <div class="wave wave2"></div>
+      <div class="wave wave3"></div>
+    </div>
+    <div class="shimmer"></div>
+  </div>
+
+  <button id="sound-toggle" aria-label="sonido">
+    <svg id="sound-icon" viewBox="0 0 24 24" fill="none" stroke="#ece0c2" stroke-width="1.6"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path id="sound-waves" d="M17 9a4 4 0 0 1 0 6"/></svg>
+  </button>
+
+  <!-- WELCOME -->
+  <section class="screen active" id="screen-welcome">
+    <div class="eyebrow">Cartas al agua</div>
+    <h1 class="title">Botella al Mar</h1>
+    <p class="lede">Escribí lo que no le decís a nadie. Soltalo al agua. Alguien, en algún lado, va a encontrarlo.</p>
+    <button class="btn primary" id="btn-goto-write">Escribir un mensaje</button>
+    <button class="btn ghost" id="btn-goto-sea">Pescar en el mar</button>
+    <div class="badge-v">botella al mar · v2.0</div>
+  </section>
+
+  <!-- WRITE -->
+  <section class="screen" id="screen-write">
+    <button class="back" id="btn-back-write">← volver</button>
+    <div class="parchment-wrap">
+      <div class="parchment" id="parchment">
+        <div class="parchment-label">Escribí tu mensaje</div>
+        <textarea id="msg" maxlength="480" placeholder="Querido mar..."></textarea>
+        <div class="count"><span id="count">0</span>/480</div>
+      </div>
+    </div>
+    <div class="write-actions">
+      <button class="btn primary" id="btn-seal" disabled>Sellar y enviar al mar</button>
+    </div>
+  </section>
+
+  <!-- HERO: SEALING SCENE -->
+  <section class="screen" id="screen-seal">
+    <div class="seal-stage">
+      <div class="seal-parchment" id="seal-parchment">
+        <div class="seal-text" id="seal-text"></div>
+        <div class="seal-curl seal-curl-l"></div>
+        <div class="seal-curl seal-curl-r"></div>
+      </div>
+      <div class="seal-bottle" id="seal-bottle">
+        <svg viewBox="0 0 60 140" xmlns="http://www.w3.org/2000/svg">
+          <rect x="24" y="4" width="12" height="16" rx="2" fill="#c9a15c"/>
+          <rect x="22" y="18" width="16" height="6" rx="1" fill="#8a7148"/>
+          <path class="glass" d="M22 22 C18 30, 14 40, 14 58 L14 118 C14 128 20 134 30 134 C40 134 46 128 46 118 L46 58 C46 40 42 30 38 22 Z" fill="#3fa7a0" opacity="0.55" stroke="#2c7a74" stroke-width="1.5"/>
+          <rect class="glass2" x="19" y="70" width="6" height="46" rx="3" fill="#ece0c2" opacity="0.85" transform="rotate(-8 22 93)"/>
+        </svg>
+      </div>
+      <div class="seal-glow" id="seal-glow"></div>
+      <div class="seal-splash" id="seal-splash"></div>
+    </div>
+    <div class="seal-caption" id="seal-caption">Sellando tu mensaje…</div>
+    <div class="throw-hint" id="seal-throw-hint">Tocá el mar o sacudí el teléfono para tirarla</div>
+  </section>
+
+  <!-- SEA / EXPLORING -->
+  <section class="screen" id="screen-sea">
+    <button class="back" id="btn-back-sea">← volver</button>
+    <div class="sea-topbar">
+      <div class="eyebrow">El mar de todos</div>
+      <div class="sea-hint" id="sea-hint">Deslizá para explorar y tocá una botella para pescarla</div>
+      <div class="sea-count" id="sea-count"></div>
+    </div>
+    <div class="sea-scroll" id="sea-scroll">
+      <div class="sea-world" id="sea-world">
+        <div class="sea-horizon-glow"></div>
+        <div class="sea-waterline" id="sea-waterline"></div>
+        <div class="sea-underwater-tint"></div>
+      </div>
+    </div>
+    <div class="scroll-hint" id="scroll-hint">explorá el mar<span class="arrow">→</span></div>
+  </section>
+
+  <!-- READ MODAL -->
+  <div id="modal-read">
+    <div class="read-scroll">
+      <div class="read-tag" id="read-tag">Botella encontrada</div>
+      <div class="read-text" id="read-text"></div>
+      <div class="read-meta" id="read-meta"></div>
+      <button class="read-close" id="btn-close-read">cerrar</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  // ================= AUDIO (Tone.js) =================
+  let audioReady = false, muted = false;
+  let waveNoise, waveFilter, waveGain, popSynth, splashNoise, catchSynth;
+
+  function initAudio(){
+    if(audioReady) return;
+    audioReady = true;
+    try{
+      waveFilter = new Tone.Filter(700, 'lowpass').toDestination();
+      waveGain = new Tone.Gain(0.05).connect(waveFilter);
+      waveNoise = new Tone.Noise('pink').connect(waveGain);
+      const lfo = new Tone.LFO(0.08, 300, 900);
+      lfo.connect(waveFilter.frequency);
+      lfo.start();
+      waveNoise.start();
+
+      popSynth = new Tone.Synth({ oscillator:{type:'sine'}, envelope:{attack:0.001, decay:0.18, sustain:0, release:0.05} }).toDestination();
+      catchSynth = new Tone.Synth({ oscillator:{type:'triangle'}, envelope:{attack:0.005, decay:0.3, sustain:0, release:0.2} }).toDestination();
+
+      splashNoise = new Tone.NoiseSynth({ noise:{type:'white'}, envelope:{attack:0.001, decay:0.35, sustain:0} }).toDestination();
+      const splashFilter = new Tone.Filter(1200,'bandpass').toDestination();
+      splashNoise.connect(splashFilter);
+
+      Tone.Destination.volume.value = -8;
+    }catch(e){ console.warn('audio init falló', e); }
+  }
+  function playCork(){
+    if(!audioReady || muted) return;
+    const now = Tone.now();
+    popSynth.frequency.setValueAtTime(1400, now);
+    popSynth.frequency.exponentialRampToValueAtTime(280, now+0.14);
+    popSynth.triggerAttackRelease(1400, 0.16, now);
+  }
+  function playSplash(){
+    if(!audioReady || muted) return;
+    splashNoise.triggerAttackRelease(0.4);
+  }
+  function playCatch(){
+    if(!audioReady || muted) return;
+    catchSynth.triggerAttackRelease('A4', 0.25);
+    setTimeout(()=>{ if(catchSynth) catchSynth.triggerAttackRelease('E5', 0.2); }, 90);
+  }
+  function firstGesture(){
+    Tone.start().then(()=>{ initAudio(); });
+    window.removeEventListener('pointerdown', firstGesture);
+  }
+  window.addEventListener('pointerdown', firstGesture, { once:true });
+
+  const soundToggle = document.getElementById('sound-toggle');
+  const soundIcon = document.getElementById('sound-icon');
+  soundToggle.addEventListener('click', (e)=>{
+    e.stopPropagation();
+    muted = !muted;
+    if(audioReady){ Tone.Destination.mute = muted; }
+    soundIcon.style.opacity = muted ? '0.35' : '1';
+    document.getElementById('sound-waves').style.display = muted ? 'none' : 'block';
+  });
+
+  // ================= STARS =================
+  const starsEl = document.getElementById('stars');
+  for(let i=0;i<60;i++){
+    const s=document.createElement('div');
+    s.className='star';
+    s.style.left=Math.random()*100+'%';
+    s.style.top=Math.random()*100+'%';
+    s.style.animationDelay=(Math.random()*3.5)+'s';
+    starsEl.appendChild(s);
+  }
+
+  // ================= HISTORICAL BOTTLES (textos originales, no citas reales) =================
+  const historicalBottles = [
+    {text:"Zarpamos al amanecer. Si esta botella llega a puerto, que sepan que el Santa Elena cruzó el paso sin perder un alma.", meta:"Bitácora de un marinero · 1791"},
+    {text:"Aprendí que la ciencia no es la respuesta, es la pregunta que uno se anima a sostener toda la vida.", meta:"Cuaderno de un naturalista · 1834"},
+    {text:"Desde esta trinchera solo pido una cosa: que el mar lleve esto lejos de aquí, a un lugar donde todavía haya calma.", meta:"Carta de un soldado · 1917"},
+    {text:"El faro se apagó anoche por primera vez en cuarenta años. Alguien más va a tener que cuidar esta costa.", meta:"Diario de un farero · 1958"},
+    {text:"Descubrí una isla que no está en ningún mapa. Le puse tu nombre, aunque nunca vayas a saberlo.", meta:"Relato de un explorador · 1889"},
+    {text:"Si el mundo se olvida de nosotros, que al menos el mar se acuerde de que estuvimos, de que remamos.", meta:"Mensaje de un balsero · 1943"},
+    {text:"No busco que me encuentren. Busco que alguien, en algún lugar, sepa que esta noche no estuve solo.", meta:"Nota anónima recogida en una playa · 1972"},
+    {text:"El barco se hunde despacio, con dignidad. Escribo esto no por miedo, sino para que quede algo mío flotando.", meta:"Última anotación de un capitán · 1854"},
+    {text:"Aquí abajo el silencio tiene forma. He aprendido a escucharlo como quien escucha una lengua nueva.", meta:"Cuaderno de un buzo de perlas · 1901"},
+    {text:"Le prometí al mar que si volvía con vida, le devolvería algo. Esta es mi manera de cumplir.", meta:"Carta de un pescador · 1966"},
+    {text:"Cada noche cuento las luces de la costa. Cuando ya no pueda contarlas, sabré que llegué demasiado lejos.", meta:"Diario de un navegante solitario · 1927"},
+    {text:"Tallé este mensaje en la corteza de un remo roto. No tenía papel, pero tenía algo que decir.", meta:"Náufrago sin nombre · 1802"},
+    {text:"Le enseño a mi hija el nombre de las estrellas que guían al puerto. Algún día ella va a guiar a otros.", meta:"Cuaderno de una timonel · 1988"},
+    {text:"El mar no devuelve lo que le dan, pero a veces, si uno insiste, entrega algo distinto a cambio.", meta:"Fragmento de un cuaderno de a bordo · 1849"}
+  ];
+
+  // ================= DECORATIVE SEASCAPE =================
+  const svgNS = "http://www.w3.org/2000/svg";
+  function decorMarkup(type){
+    switch(type){
+      case 'jelly': return `<svg viewBox="0 0 40 50"><ellipse cx="20" cy="16" rx="14" ry="12" fill="#8fd8cf" opacity="0.55"/>
+        <path d="M8 20 Q10 36 6 46 M14 22 Q15 38 12 48 M20 23 Q20 40 20 49 M26 22 Q25 38 28 48 M32 20 Q30 36 34 46" stroke="#8fd8cf" stroke-width="1.4" fill="none" opacity="0.5"/></svg>`;
+      case 'kelp': return `<svg viewBox="0 0 30 90"><path d="M15 90 C 5 70, 25 55, 12 38 C 2 24, 22 12, 15 0" stroke="#1f5a56" stroke-width="5" fill="none" opacity="0.65" stroke-linecap="round"/></svg>`;
+      case 'fishschool': return `<svg viewBox="0 0 70 30" opacity="0.7">
+        <path d="M6 8 L16 12 L6 16 L9 12 Z" fill="#c9a15c"/>
+        <path d="M28 4 L38 8 L28 12 L31 8 Z" fill="#c9a15c"/>
+        <path d="M18 18 L28 22 L18 26 L21 22 Z" fill="#c9a15c"/>
+        <path d="M48 14 L58 18 L48 22 L51 18 Z" fill="#8fd8cf"/></svg>`;
+      case 'gull': return `<svg viewBox="0 0 40 16" opacity="0.55"><path d="M2 12 Q10 0 20 10 Q30 0 38 12" stroke="#ece0c2" stroke-width="1.6" fill="none" stroke-linecap="round"/></svg>`;
+      case 'island': return `<svg viewBox="0 0 90 40" opacity="0.5"><path d="M0 40 C 10 22, 30 18, 45 26 C 60 16, 75 20, 90 32 L90 40 Z" fill="#0b1e2c"/><path d="M50 26 L54 8 L58 26" stroke="#0b1e2c" stroke-width="2" fill="none"/></svg>`;
+      case 'driftwood': return `<svg viewBox="0 0 50 14" opacity="0.6"><rect x="2" y="5" width="46" height="4" rx="2" fill="#5c3c22" transform="rotate(-4 25 7)"/></svg>`;
+      case 'starfish': return `<svg viewBox="0 0 30 30" opacity="0.7"><polygon points="15,1 19,11 30,11 21,18 24,29 15,22 6,29 9,18 0,11 11,11" fill="#c9a15c"/></svg>`;
+      case 'bubblecol': return `<div style="position:relative;width:100%;height:100%;"></div>`;
+      default: return '';
+    }
+  }
+  const DECOR_TYPES = ['jelly','kelp','fishschool','gull','island','driftwood','starfish','bubblecol'];
+  function sizeFor(type){
+    switch(type){
+      case 'jelly': return [30,38]; case 'kelp': return [18,60]; case 'fishschool': return [55,24];
+      case 'gull': return [34,14]; case 'island': return [130,58]; case 'driftwood': return [46,12];
+      case 'starfish': return [22,22]; case 'bubblecol': return [24,140]; default: return [30,30];
+    }
+  }
+
+  // ================= NAV =================
+  const screens = {
+    welcome: document.getElementById('screen-welcome'),
+    write: document.getElementById('screen-write'),
+    seal: document.getElementById('screen-seal'),
+    sea: document.getElementById('screen-sea')
+  };
+  function goTo(name){
+    Object.values(screens).forEach(s=>s.classList.remove('active'));
+    screens[name].classList.add('active');
+    if(name==='sea') loadSea();
+    if(name==='write') resetWrite();
+  }
+  document.getElementById('btn-goto-write').onclick=()=>goTo('write');
+  document.getElementById('btn-goto-sea').onclick=()=>goTo('sea');
+  document.getElementById('btn-back-write').onclick=()=>goTo('welcome');
+  document.getElementById('btn-back-sea').onclick=()=>goTo('welcome');
+
+  // ================= WRITE SCREEN =================
+  const msgEl = document.getElementById('msg');
+  const countEl = document.getElementById('count');
+  const sealBtn = document.getElementById('btn-seal');
+  let pendingText = '';
+
+  function resetWrite(){
+    msgEl.value=''; countEl.textContent='0'; sealBtn.disabled=true;
+  }
+  msgEl.addEventListener('input', ()=>{
+    countEl.textContent = msgEl.value.length;
+    sealBtn.disabled = msgEl.value.trim().length===0;
+  });
+  sealBtn.addEventListener('click', ()=>{
+    pendingText = msgEl.value.trim();
+    if(!pendingText) return;
+    goTo('seal');
+    runSealAnimation();
+  });
+
+  // ================= HERO SEAL SCENE =================
+  const sealParchment = document.getElementById('seal-parchment');
+  const sealText = document.getElementById('seal-text');
+  const sealBottle = document.getElementById('seal-bottle');
+  const sealGlow = document.getElementById('seal-glow');
+  const sealCaption = document.getElementById('seal-caption');
+  const sealThrowHint = document.getElementById('seal-throw-hint');
+  const sealSplash = document.getElementById('seal-splash');
+  const sealStage = document.querySelector('.seal-stage');
+
+  let motionArmed = false, lastAccel = null, thrown = false;
+
+  function runSealAnimation(){
+    sealParchment.classList.remove('rolling');
+    sealParchment.style.display = '';
+    sealParchment.style.opacity = '1';
+    sealBottle.classList.remove('formed','thrown');
+    sealBottle.style.opacity = '0';
+    sealGlow.classList.remove('pulse');
+    sealThrowHint.classList.remove('show');
+    sealSplash.classList.remove('go');
+    sealText.textContent = pendingText;
+    sealCaption.textContent = 'Sellando tu mensaje…';
+    thrown = false;
+
+    requestAnimationFrame(()=>{
+      sealParchment.classList.add('rolling');
+    });
+
+    setTimeout(()=>{
+      sealParchment.style.display = 'none';
+      sealBottle.classList.add('formed');
+      sealGlow.classList.add('pulse');
+      playCork();
+      spawnBubbles();
+      sealCaption.textContent = 'Lista para tirar al mar';
+      sealThrowHint.classList.add('show');
+      armMotion();
+    }, 1700);
+  }
+
+  function spawnBubbles(){
+    for(let i=0;i<10;i++){
+      const b = document.createElement('div');
+      b.className='seal-bubble';
+      const size = 3+Math.random()*6;
+      b.style.width = size+'px'; b.style.height = size+'px';
+      b.style.left = (48+Math.random()*10-5)+'%';
+      b.style.animationDelay = (Math.random()*0.4)+'s';
+      sealStage.appendChild(b);
+      setTimeout(()=>b.remove(), 2200);
+    }
+  }
+
+  function armMotion(){
+    if(motionArmed) return;
+    motionArmed = true;
+    if(typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function'){
+      DeviceMotionEvent.requestPermission().then(state=>{
+        if(state==='granted') window.addEventListener('devicemotion', onMotion);
+      }).catch(()=>{});
+    } else if(typeof DeviceMotionEvent !== 'undefined'){
+      window.addEventListener('devicemotion', onMotion);
+    }
+  }
+  function onMotion(e){
+    const a = e.accelerationIncludingGravity || e.acceleration;
+    if(!a) return;
+    const mag = Math.abs(a.x||0)+Math.abs(a.y||0)+Math.abs(a.z||0);
+    if(lastAccel!==null && Math.abs(mag-lastAccel) > 28) throwBottle();
+    lastAccel = mag;
+  }
+  sealStage.addEventListener('click', ()=>{
+    if(sealBottle.classList.contains('formed') && !thrown) throwBottle();
+  });
+
+  function throwBottle(){
+    if(thrown || !sealBottle.classList.contains('formed')) return;
+    thrown = true;
+    sealBottle.classList.add('thrown');
+    sealSplash.classList.add('go');
+    sealCaption.textContent = 'Se aleja mar adentro…';
+    sealThrowHint.classList.remove('show');
+    playSplash();
+    window.removeEventListener('devicemotion', onMotion);
+    saveBottle(pendingText);
+    setTimeout(()=>{ motionArmed=false; goTo('sea'); }, 1300);
+  }
+
+  async function saveBottle(text){
+    try{
+      let arr = [];
+      try{
+        const res = await window.storage.get('bottles-collection', true);
+        if(res && res.value) arr = JSON.parse(res.value);
+      }catch(e){ arr = []; }
+      arr.push({ id:'b'+Date.now()+Math.floor(Math.random()*1000), text:text, ts:Date.now() });
+      await window.storage.set('bottles-collection', JSON.stringify(arr), true);
+    }catch(e){ console.error('no se pudo guardar la botella', e); }
+  }
+
+  // ================= SEA / EXPLORATION (infinite loop) =================
+  const seaScroll = document.getElementById('sea-scroll');
+  const seaWorld = document.getElementById('sea-world');
+  const scrollHint = document.getElementById('scroll-hint');
+  const seaCount = document.getElementById('sea-count');
+  const bottleSvgTemplate = ()=>`
+    <svg viewBox="0 0 60 140" xmlns="http://www.w3.org/2000/svg">
+      <rect x="24" y="4" width="12" height="16" rx="2" fill="#c9a15c"/>
+      <rect x="22" y="18" width="16" height="6" rx="1" fill="#8a7148"/>
+      <path class="glass" d="M22 22 C18 30, 14 40, 14 58 L14 118 C14 128 20 134 30 134 C40 134 46 128 46 118 L46 58 C46 40 42 30 38 22 Z" fill="#3fa7a0" opacity="0.55" stroke="#2c7a74" stroke-width="1.5"/>
+      <rect class="glass2" x="19" y="70" width="6" height="46" rx="3" fill="#ece0c2" opacity="0.85" transform="rotate(-6 22 93)"/>
+    </svg>`;
+
+  let observer = null;
+  let singleWidth = 0;
+  let activeBottles = []; // {el, baseX, baseTop} currently tracked for wave motion
+  let waveRAF = null, waveTime = 0;
+  let hintHidden = false;
+
+  function shuffle(arr){
+    const a = arr.slice();
+    for(let i=a.length-1;i>0;i--){
+      const j = Math.floor(Math.random()*(i+1));
+      [a[i],a[j]] = [a[j],a[i]];
+    }
+    return a;
+  }
+
+  async function loadSea(){
+    seaWorld.querySelectorAll('.decor, .sea-bottle').forEach(el=>el.remove());
+    activeBottles = [];
+    hintHidden = false;
+    scrollHint.classList.remove('hide');
+
+    let userBottles = [];
+    try{
+      const res = await window.storage.get('bottles-collection', true);
+      if(res && res.value) userBottles = JSON.parse(res.value);
+    }catch(e){ userBottles = []; }
+
+    const userItems = userBottles.map(b=>({type:'user', text:b.text, ts:b.ts}));
+    const histItems = historicalBottles.map(b=>({type:'historic', text:b.text, meta:b.meta}));
+    let items = shuffle(userItems.concat(histItems));
+    if(items.length===0){
+      items = [{type:'historic', text:historicalBottles[0].text, meta:historicalBottles[0].meta}];
+    }
+
+    seaCount.textContent = `${items.length} mensaje${items.length===1?'':'s'} en el agua · el mar se reordena cada vez que entrás`;
+
+    // one full "pass" through every bottle, then the world loops seamlessly forever
+    singleWidth = Math.max(window.innerWidth*1.4, items.length*190);
+
+    const slot = singleWidth / items.length;
+    const bottleFracs = items.map((b,i)=>{
+      const x = (i*slot) + slot*0.15 + Math.random()*slot*0.7;
+      return x / singleWidth;
+    });
+    const bottleTops = items.map(()=> 34 + Math.random()*8); // % , sits right around the waterline
+
+    const decorCount = Math.max(16, Math.round(singleWidth/150));
+    const decorDefs = [];
+    for(let i=0;i<decorCount;i++){
+      const type = DECOR_TYPES[Math.floor(Math.random()*DECOR_TYPES.length)];
+      const [w,h] = sizeFor(type);
+      const scale = 0.7 + Math.random()*0.9;
+      let topPct;
+      if(type==='gull') topPct = 4+Math.random()*10;
+      else if(type==='island') topPct = 34+Math.random()*5;
+      else topPct = 47+Math.random()*44;
+      decorDefs.push({ type, w:w*scale, h:h*scale, fracX: Math.random(), topPct });
+    }
+
+    seaWorld.style.width = (singleWidth*3)+'px';
+
+    function renderCopy(copyIndex){
+      const offset = copyIndex*singleWidth;
+      decorDefs.forEach(d=>{
+        const el = document.createElement('div');
+        el.className = 'decor '+d.type;
+        el.style.width = d.w+'px';
+        el.style.height = d.h+'px';
+        el.style.left = (d.fracX*singleWidth + offset)+'px';
+        el.style.top = d.topPct+'%';
+        const depth = d.type==='gull' || d.type==='island' ? 0 : Math.max(0,(d.topPct-47)/44);
+        el.style.setProperty('--target-op', Math.max(0.28, 0.85 - depth*0.5).toFixed(2));
+        el.style.filter = depth>0 ? `blur(${(depth*2.2).toFixed(1)}px)` : '';
+        el.style.animationDelay = (Math.random()*3)+'s';
+        if(d.type==='bubblecol'){
+          for(let k=0;k<4;k++){
+            const bp = document.createElement('div');
+            bp.className='bubble-p';
+            const s = 3+Math.random()*5;
+            bp.style.width=s+'px'; bp.style.height=s+'px';
+            bp.style.left=(Math.random()*80)+'%';
+            bp.style.animationDuration=(3+Math.random()*3)+'s';
+            bp.style.animationDelay=(Math.random()*3)+'s';
+            el.appendChild(bp);
+          }
+        } else {
+          el.innerHTML = decorMarkup(d.type);
+        }
+        seaWorld.appendChild(el);
+      });
+
+      items.forEach((b, i)=>{
+        const el = document.createElement('div');
+        el.className = 'sea-bottle' + (b.type==='historic' ? ' historic' : '');
+        const baseX = bottleFracs[i]*singleWidth + offset;
+        el.style.left = baseX+'px';
+        el.style.top = bottleTops[i]+'%';
+        el.innerHTML = bottleSvgTemplate();
+        el.addEventListener('click', ()=>{ playCatch(); openRead(b); });
+        seaWorld.appendChild(el);
+        activeBottles.push({ el, baseX: bottleFracs[i]*singleWidth, baseTopPct: bottleTops[i] });
+      });
+    }
+    renderCopy(0); renderCopy(1); renderCopy(2);
+
+    seaScroll.scrollLeft = singleWidth;
+
+    if(observer) observer.disconnect();
+    observer = new IntersectionObserver((entries)=>{
+      entries.forEach(entry=>{
+        if(entry.isIntersecting) entry.target.classList.add('revealed');
+      });
+    }, { root: seaScroll, threshold:0.1, rootMargin:'0px 200px' });
+    seaWorld.querySelectorAll('.decor, .sea-bottle').forEach(el=>observer.observe(el));
+
+    startWaveLoop();
+  }
+
+  function startWaveLoop(){
+    if(waveRAF) cancelAnimationFrame(waveRAF);
+    function tick(){
+      waveTime += 0.018;
+      const seaWorldH = seaScroll.clientHeight;
+      for(let i=0;i<activeBottles.length;i++){
+        const b = activeBottles[i];
+        if(!b.el.classList.contains('revealed')) continue;
+        const y = Math.sin((b.baseX/210) + waveTime) * (seaWorldH*0.018);
+        const tilt = Math.cos((b.baseX/210) + waveTime) * 6;
+        b.el.style.transform = `translateY(${y.toFixed(1)}px) rotate(${tilt.toFixed(1)}deg)`;
+      }
+      waveRAF = requestAnimationFrame(tick);
+    }
+    waveRAF = requestAnimationFrame(tick);
+  }
+
+  // seamless infinite wraparound
+  seaScroll.addEventListener('scroll', ()=>{
+    if(!hintHidden && seaScroll.scrollLeft !== singleWidth){
+      hintHidden = true;
+      scrollHint.classList.add('hide');
+    }
+    if(!singleWidth) return;
+    if(seaScroll.scrollLeft < singleWidth*0.5){
+      seaScroll.scrollLeft += singleWidth;
+    } else if(seaScroll.scrollLeft > singleWidth*1.5){
+      seaScroll.scrollLeft -= singleWidth;
+    }
+  });
+
+  // ================= READ MODAL =================
+  const modal = document.getElementById('modal-read');
+  const readTag = document.getElementById('read-tag');
+  const readText = document.getElementById('read-text');
+  const readMeta = document.getElementById('read-meta');
+
+  function openRead(b){
+    readText.textContent = b.text;
+    if(b.type==='historic'){
+      readTag.textContent = 'Botella de la historia';
+      readMeta.textContent = b.meta;
+    } else {
+      readTag.textContent = 'Arrojada por alguien, en algún lugar';
+      const days = b.ts ? Math.max(0, Math.floor((Date.now()-b.ts)/86400000)) : null;
+      readMeta.textContent = days===null ? '' : (days===0 ? 'llegó hoy' : `lleva ${days} día${days===1?'':'s'} en el agua`);
+    }
+    modal.classList.add('show');
+  }
+  document.getElementById('btn-close-read').onclick=()=> modal.classList.remove('show');
+  modal.addEventListener('click', (e)=>{ if(e.target===modal) modal.classList.remove('show'); });
+
+})();
+</script>
+</body>
+</html>
