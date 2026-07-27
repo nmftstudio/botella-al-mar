@@ -2,6 +2,8 @@
 
 Webapp de mensajes en botella. Escribís algo que no le decís a nadie, lo tirás a un mar digital compartido, y podés pescar botellas que tiraron otros — o botellas "históricas" con mensajes de ficción ambientados en distintas épocas.
 
+> **Deploy en GitHub Pages / cualquier hosting estático**: todos los archivos van sueltos en la raíz, no hay subcarpetas — subís tal cual `index.html`, `style.css` y los `.js` juntos, y ya funciona. Lo único que falta para que el mar sea realmente compartido entre visitantes es pegar tu URL de Firebase en `storage.js` — ver la sección **Persistencia** más abajo, son 5 minutos.
+
 ---
 
 ## Concepto
@@ -25,27 +27,25 @@ Esta es la **v2.1**: mismo mar infinito de la v2.0, ahora con código separado e
 - **Movimiento**: la escena de sellado sigue concentrando todo el presupuesto de animación "grande" del proyecto. El mar tiene su propio sistema de oleaje continuo, ahora modulado en tiempo real por variables CSS (`--wave-amp`, `--wave-speed`) que suben con tormenta real o luna llena.
 - **Sonido**: capa ambiente de olas (ruido rosa filtrado, con un LFO que le da esa respiración lenta), más efectos puntuales (corcho, salpicadura, pesca), y ahora una capa de viento que sube de volumen con el clima real. Botón de silencio fijo arriba a la derecha.
 
-## Estructura del proyecto (HTML / CSS / JS separados)
+## Estructura del proyecto (HTML / CSS / JS separados, todo plano en la raíz)
 
-La app dejó de ser un único archivo y pasó a una carpeta con responsabilidades separadas, pensada para poder seguir sumando features sin que se vuelva inmanejable:
+La app dejó de ser un único archivo y pasó a varios, con responsabilidades separadas. Están todos **sueltos en la raíz** (sin subcarpetas `css/` ni `js/`) a propósito, para que subirlos a GitHub Pages sea así de directo — arrastrar el contenido de la carpeta al repo, sin preocuparse por estructura de carpetas:
 
 ```
-botella-al-mar/
-├── index.html          # estructura y carga de módulos
-├── css/
-│   └── style.css        # todo el sistema visual
-└── js/
-    ├── data.js           # contenido estático: botellas históricas, catálogo de decoración
-    ├── mortality.js       # reglas de hundimiento y desaparición de botellas
-    ├── weather.js          # clima real (Open-Meteo) + fase lunar (fórmula local) + ventana de solsticio
-    ├── audio.js             # toda la capa Tone.js (olas, corcho, salpicadura, pesca, viento)
-    ├── storage.js            # lectura/escritura del mar compartido + poda de botellas vencidas
-    ├── seal.js                # pantalla de escritura + escena de sellado
-    ├── sea.js                  # mundo scrolleable infinito, oleaje, aplicación de clima/luna/temporada
-    └── main.js                 # arma todo: navegación, estrellas, sonido, modal de lectura
+botella-al-mar/          (repo)
+├── index.html            # estructura y carga de módulos
+├── style.css              # todo el sistema visual
+├── data.js                 # contenido estático: botellas históricas, catálogo de decoración
+├── mortality.js             # reglas de hundimiento y desaparición de botellas
+├── weather.js                # clima real (Open-Meteo) + fase lunar (fórmula local) + ventana de solsticio
+├── audio.js                   # toda la capa Tone.js (olas, corcho, salpicadura, pesca, viento)
+├── storage.js                  # lectura/escritura del mar compartido (Firebase) + poda de botellas vencidas
+├── seal.js                      # pantalla de escritura + escena de sellado
+├── sea.js                        # mundo scrolleable infinito, oleaje, aplicación de clima/luna/temporada
+└── main.js                        # arma todo: navegación, estrellas, sonido, modal de lectura
 ```
 
-Los módulos JS usan `import`/`export` nativos (`<script type="module">` en `index.html`), sin bundler. Esto significa que **para probarla hay que servirla por HTTP** (un `npx serve`, Live Server de VS Code, o directamente subida a nmft.ar por FTP) — abrir `index.html` con doble clic desde el filesystem no va a cargar los módulos, porque los navegadores bloquean `import` sobre `file://` por seguridad.
+Los módulos JS usan `import`/`export` nativos (`<script type="module">` en `index.html`), sin bundler — los `import` entre archivos (`./data.js`, `./mortality.js`, etc.) son relativos entre sí, así que funcionan igual estando todos sueltos en la misma carpeta. Esto significa que **para probarla localmente hay que servirla por HTTP** (un `npx serve`, o Live Server de VS Code) — abrir `index.html` con doble clic desde el filesystem no va a cargar los módulos, porque los navegadores bloquean `import` sobre `file://` por seguridad. GitHub Pages y cualquier hosting normal (como nmft.ar) sirven por HTTP de entrada, así que ahí no hace falta nada especial.
 
 ### Por qué esta separación
 - `data.js` es contenido puro (texto y SVG), separado de la lógica — así sumar una botella histórica nueva o un tipo de criatura no toca ningún archivo de comportamiento.
@@ -122,16 +122,30 @@ Cargado por CDN (`cdnjs.cloudflare.com/.../Tone.js`), inicializado recién en el
 - **Al pescar una botella**: dos notas cortas de `Tone.Synth` (triangle) en sucesión, como un pequeño brillo.
 - Botón de silencio fijo (arriba a la derecha) que controla `Tone.Destination.mute` y el ícono.
 
-### Persistencia — mar compartido
-Usa la API de storage de artifacts (`window.storage`, en `js/storage.js`), **no** `localStorage` (no soportado en este entorno):
+### Persistencia — mar compartido (Firebase, sin backend propio)
+GitHub Pages es hosting 100% estático: no corre PHP ni ningún servidor propio. Por eso `storage.js` usa **Firebase Realtime Database**, que se consume directo con `fetch()` a su API REST — sin SDK, sin instalar nada, gratis sin tarjeta.
 
-- Todas las botellas de usuarios se guardan bajo una sola clave compartida, `bottles-collection`, como un array JSON: `{ id, text, ts }[]`. Se lee, se hace `push`, y se vuelve a guardar entero.
-- `shared: true` en todas las llamadas, porque el mar tiene que ser el mismo para cualquiera que abra la app. Esto significa que los mensajes son visibles para todos los usuarios de la app, no solo para quien los escribió — vale la pena que lo tengas presente si en algún momento sumás moderación o algo tipo reporte de contenido.
-- Cada vez que se lee la colección, `getAliveUserBottles()` poda (y regraba) las botellas que ya superaron el umbral de mortalidad — la desaparición es real, no solo visual.
-- Las botellas históricas viven hardcodeadas en `js/data.js` (14 entradas), no en storage — son contenido fijo de la app, no datos de usuario, y son inmortales.
+`storage.js` prueba tres backends en este orden, y usa el primero disponible:
+1. **Firebase** (si está configurada la URL) — compartido de verdad, para producción.
+2. **`window.storage`** — solo existe dentro del entorno de artifacts de Claude, es lo que se usó mientras se probaba acá.
+3. **`localStorage`** — fallback final: cada botella queda guardada solo en tu propio navegador, no se comparte con otros visitantes. Es lo que está activo *ahora mismo* en GitHub Pages, hasta que actives Firebase.
+
+**Cómo activar el mar compartido de verdad (5 minutos, sin tarjeta):**
+1. Andá a [console.firebase.google.com](https://console.firebase.google.com) → "Agregar proyecto" (el nombre no importa).
+2. En el menú lateral: **Build → Realtime Database → "Crear base de datos"**. Elegí la ubicación más cercana y arrancá en **"modo de prueba"** (acceso público, sin login — es lo mismo que ya venías aceptando con `shared:true`).
+3. Copiá la URL que aparece arriba de los datos, algo como `https://tu-proyecto-default-rtdb.firebaseio.com`.
+4. Abrí `storage.js`, buscá la línea `const FIREBASE_DB_URL = '';` cerca del principio, y pegala ahí adentro de las comillas.
+5. Subís ese archivo actualizado a GitHub y listo — el mar pasa a ser compartido entre todos los que entren.
+
+Igual que con `window.storage`, esto significa que los mensajes son visibles para cualquiera que abra la app, sin moderación — lo mismo que ya sabías del diseño original, solo que ahora corre en infraestructura real.
+
+- Cada botella se guarda como un registro con `text` y `ts` (fecha). Firebase le asigna una key propia al crearla (`push key`), que es la que se usa después para borrarla puntualmente cuando muere.
+- Al pedir la colección, `getAliveUserBottles()` poda (y borra de Firebase) las que ya superaron el umbral de mortalidad — la desaparición es real, no solo visual.
+- Las botellas históricas viven hardcodeadas en `data.js` (14 entradas), no en ningún backend — son contenido fijo de la app, no datos de usuario, y son inmortales.
 
 ### Qué falta / próximos pasos posibles
-- **Importante para cuando subas esto a nmft.ar**: `window.storage` es la API de persistencia del entorno de artifacts de Claude — **no existe fuera de acá**. Para deployarla en tu hosting real vas a necesitar reemplazar `js/storage.js` por algo propio (un endpoint PHP simple con SQLite/MySQL, como ya hiciste para MariMar, alcanza y sobra). El resto de los módulos no dependen de Claude en nada.
+- Mientras no configures `FIREBASE_DB_URL`, el mar de GitHub Pages es local a cada navegador (no compartido) — apenas la pegues, pasa a ser compartido de verdad sin tocar nada más del código.
+- El modo de prueba de Firebase (paso 2 de la activación) deja la base 100% pública y sin reglas — andá bien si es lo que buscás para este proyecto, pero si en algún momento querés algo de límite (por ejemplo, que no se pueda borrar desde afuera), Firebase permite reglas simples de solo-lectura/escritura sin necesitar login.
 - Si el mar crece mucho (cientos o miles de botellas), en algún momento va a convenir paginar la carga en vez de traer la colección entera de una — hoy no hay ese límite superior resuelto.
 - Moderación básica de contenido, dado que es un mar compartido y de acceso público.
 - Scroll vertical o zonas distintas del mar (superficie / profundidad) si en algún momento se quiere ampliar la exploración más allá de lo horizontal.

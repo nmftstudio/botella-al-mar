@@ -36,11 +36,12 @@ export function getDepthStage(ageDays, { immortal=false, vanishDays=MORTALITY.va
  */
 export function pruneBottles(rawBottles, { vanishDays=MORTALITY.vanishDays } = {}){
   const now = Date.now();
-  let died = 0;
-  const alive = rawBottles.filter(b=>{
+  const alive = [];
+  const dead = [];
+  rawBottles.forEach(b=>{
     const ageDays = (now - b.ts) / 86400000;
-    if(ageDays >= vanishDays){ died++; return false; }
-    return true;
+    if(ageDays >= vanishDays) dead.push(b);
+    else alive.push(b);
   });
-  return { alive, diedCount: died };
+  return { alive, dead, diedCount: dead.length };
 }
