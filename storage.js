@@ -1,22 +1,7 @@
 // storage.js — persistencia del mar compartido.
-//
-// GitHub Pages es hosting 100% estático: no puede correr PHP ni ningún backend propio.
-// Por eso el mar compartido se guarda en Firebase Realtime Database, que se consume acá
-// directo con fetch() vía su API REST — sin SDK, sin servidor propio, gratis.
-//
-// CÓMO ACTIVARLO (5 minutos, sin tarjeta):
-//   1. Andá a https://console.firebase.google.com → "Agregar proyecto" (cualquier nombre).
-//   2. En el menú lateral: Build → Realtime Database → "Crear base de datos".
-//      Elegí la ubicación más cercana y arrancá en "modo de prueba" (público, sin login).
-//   3. Copiá la URL que te muestra arriba de los datos, algo como:
-//      https://tu-proyecto-default-rtdb.firebaseio.com
-//   4. Pegala en FIREBASE_DB_URL acá abajo. Listo — el mar ya es compartido de verdad.
-//
-// Hasta que la configures, la app funciona igual: cada botella se guarda en localStorage,
-// visible solo en tu propio navegador (no compartido entre visitantes). Es un fallback
-// para que nada se rompa mientras armás el backend, no la versión final.
 
-const FIREBASE_DB_URL = ''; // <- pegar acá la URL de tu Realtime Database cuando la tengas
+
+const FIREBASE_DB_URL = 'https://botella-al-mar-default-rtdb.firebaseio.com/'; 
 const LOCAL_KEY = 'botella-al-mar-bottles-local';
 
 function hasFirebase(){ return !!FIREBASE_DB_URL; }
