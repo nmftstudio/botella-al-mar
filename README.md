@@ -2,8 +2,6 @@
 
 Webapp de mensajes en botella. Escribís algo que no le decís a nadie, lo tirás a un mar digital compartido, y podés pescar botellas que tiraron otros — o botellas "históricas" con mensajes de ficción ambientados en distintas épocas.
 
-> **Deploy en GitHub Pages / cualquier hosting estático**: todos los archivos van sueltos en la raíz, no hay subcarpetas — subís tal cual `index.html`, `style.css` y los `.js` juntos, y ya funciona. Lo único que falta para que el mar sea realmente compartido entre visitantes es pegar tu URL de Firebase en `storage.js` — ver la sección **Persistencia** más abajo, son 5 minutos.
-
 ---
 
 ## Concepto
@@ -130,24 +128,7 @@ GitHub Pages es hosting 100% estático: no corre PHP ni ningún servidor propio.
 2. **`window.storage`** — solo existe dentro del entorno de artifacts de Claude, es lo que se usó mientras se probaba acá.
 3. **`localStorage`** — fallback final: cada botella queda guardada solo en tu propio navegador, no se comparte con otros visitantes. Es lo que está activo *ahora mismo* en GitHub Pages, hasta que actives Firebase.
 
-**Cómo activar el mar compartido de verdad (5 minutos, sin tarjeta):**
-1. Andá a [console.firebase.google.com](https://console.firebase.google.com) → "Agregar proyecto" (el nombre no importa).
-2. En el menú lateral: **Build → Realtime Database → "Crear base de datos"**. Elegí la ubicación más cercana y arrancá en **"modo de prueba"** (acceso público, sin login — es lo mismo que ya venías aceptando con `shared:true`).
-3. Copiá la URL que aparece arriba de los datos, algo como `https://tu-proyecto-default-rtdb.firebaseio.com`.
-4. Abrí `storage.js`, buscá la línea `const FIREBASE_DB_URL = '';` cerca del principio, y pegala ahí adentro de las comillas.
-5. Subís ese archivo actualizado a GitHub y listo — el mar pasa a ser compartido entre todos los que entren.
-
-Igual que con `window.storage`, esto significa que los mensajes son visibles para cualquiera que abra la app, sin moderación — lo mismo que ya sabías del diseño original, solo que ahora corre en infraestructura real.
-
 - Cada botella se guarda como un registro con `text` y `ts` (fecha). Firebase le asigna una key propia al crearla (`push key`), que es la que se usa después para borrarla puntualmente cuando muere.
 - Al pedir la colección, `getAliveUserBottles()` poda (y borra de Firebase) las que ya superaron el umbral de mortalidad — la desaparición es real, no solo visual.
 - Las botellas históricas viven hardcodeadas en `data.js` (14 entradas), no en ningún backend — son contenido fijo de la app, no datos de usuario, y son inmortales.
-
-### Qué falta / próximos pasos posibles
-- Mientras no configures `FIREBASE_DB_URL`, el mar de GitHub Pages es local a cada navegador (no compartido) — apenas la pegues, pasa a ser compartido de verdad sin tocar nada más del código.
-- El modo de prueba de Firebase (paso 2 de la activación) deja la base 100% pública y sin reglas — andá bien si es lo que buscás para este proyecto, pero si en algún momento querés algo de límite (por ejemplo, que no se pueda borrar desde afuera), Firebase permite reglas simples de solo-lectura/escritura sin necesitar login.
-- Si el mar crece mucho (cientos o miles de botellas), en algún momento va a convenir paginar la carga en vez de traer la colección entera de una — hoy no hay ese límite superior resuelto.
-- Moderación básica de contenido, dado que es un mar compartido y de acceso público.
-- Scroll vertical o zonas distintas del mar (superficie / profundidad) si en algún momento se quiere ampliar la exploración más allá de lo horizontal.
-- El pedido de geolocalización para el clima hoy es silencioso (si el usuario lo rechaza, cae al fallback de Calamuchita sin avisar) — podría valer un mensaje breve explicando por qué la app la pide.
 - Clima y luna se calculan una sola vez por sesión al entrar al mar; si alguien se queda mucho tiempo scrolleando, podría refrescarse cada tantos minutos para que un temporal real "pase" en vivo dentro de la app.
